@@ -100,7 +100,9 @@ class ConnectionController extends ChangeNotifier {
     if (addr == null || name == null) return;
     for (var i = 1; i <= 2; i++) {
       await connect(addr, name, Settings.I.protocol);
-      if (status != EcuLinkStatus.disconnected) return;
+      // Berhasil bila Bluetooth sudah tersambung (adapter ada), termasuk kasus
+      // adapter belum menjawab ATZ: itu sudah ditampilkan ke pengguna.
+      if (adapter != null) return;
       await Future<void>.delayed(const Duration(seconds: 2));
     }
   }

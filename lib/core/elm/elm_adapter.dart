@@ -43,6 +43,10 @@ class ElmAdapter {
   Completer<String>? _pending;
   Future<void> _tail = Future<void>.value();
   bool _closed = false;
+  // true bila perintah sebelumnya timeout tanpa tanda '>'. Balasan terlambatnya
+  // masih bisa datang dan TIDAK boleh dianggap jawaban perintah berikutnya.
+  bool _stale = false;
+  Completer<void>? _drainWaiter;
 
   final ValueNotifier<EcuLinkStatus> status =
       ValueNotifier<EcuLinkStatus>(EcuLinkStatus.bluetoothConnected);
@@ -86,6 +90,13 @@ class ElmAdapter {
     final idx = s.indexOf('>');
     if (idx < 0) return;
     _buf.clear();
+    if (_stale) {
+      _stale = false;
+      _log(LogKind.info, 'Balasan terlambat dari perintah sebelumnya dibuang');
+      final w = _drainWaiter;
+      if (w != null && !w.isCompleted) w.complete();
+      return;
+    }
     final c = _pending;
     if (c != null && !c.isCompleted) {
       c.complete(s.substring(0, idx));
@@ -100,6 +111,8 @@ class ElmAdapter {
     _log(LogKind.error, 'Koneksi Bluetooth terputus');
     final c = _pending;
     if (c != null && !c.isCompleted) c.completeError(StateError('closed'));
+    final w = _drainWaiter;
+    if (w != null && !w.isCompleted) w.complete();
     status.value = EcuLinkStatus.disconnected;
   }
 
@@ -137,6 +150,24 @@ class ElmAdapter {
   }
 
   Future<ElmResponse> _once(String cmd, Duration timeout) async {
+    if (_stale) {
+      // Tunggu adapter menyelesaikan balasan lama (sampai '>') sebelum
+      // perintah baru ditulis, supaya balasan lama tidak dibaca sebagai jawaban.
+      _log(LogKind.info, 'Menunggu adapter selesai menjawab perintah sebelumnya');
+      final w = Completer<void>();
+      _drainWaiter = w;
+      try {
+        await w.future.timeout(const Duration(milliseconds: 1500));
+      } on TimeoutException {
+        _log(LogKind.error, 'Adapter belum selesai menjawab; perintah dikirim tanpa menunggu');
+        _stale = false;
+      } finally {
+        if (identical(_drainWaiter, w)) _drainWaiter = null;
+      }
+      if (_closed) {
+        return ElmResponse(cmd, '', const [], ElmResultKind.disconnected);
+      }
+    }
     final c = Completer<String>();
     _pending = c;
     _buf.clear();
@@ -151,6 +182,7 @@ class ElmAdapter {
       return r;
     } on TimeoutException {
       _log(LogKind.timeout, 'Timeout ${timeout.inMilliseconds} ms: $cmd');
+      _stale = true;
       await Future<void>.delayed(const Duration(milliseconds: 200));
       _buf.clear();
       return ElmResponse(cmd, '', const [], ElmResultKind.timeout);
@@ -229,6 +261,10 @@ class ElmAdapter {
   Future<void> close() async {
     final wasClosed = _closed;
     _closed = true;
+    final c = _pending;
+    if (c != null && !c.isCompleted) c.completeError(StateError('closed'));
+    final w = _drainWaiter;
+    if (w != null && !w.isCompleted) w.complete();
     await _sub?.cancel();
     await _transport.close();
     if (!wasClosed) status.value = EcuLinkStatus.disconnected;

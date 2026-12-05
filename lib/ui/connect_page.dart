@@ -41,9 +41,24 @@ class _ConnectPageState extends State<ConnectPage> {
   }
 
   Future<void> _load() async {
-    await [Permission.bluetoothConnect, Permission.bluetoothScan, Permission.locationWhenInUse]
-        .request();
+    // Izin Bluetooth (Android 12+) wajib untuk daftar & koneksi.
+    // Lokasi hanya relevan untuk pemindaian di Android 8-11; penolakannya
+    // tidak memblokir perangkat yang sudah dipasangkan.
+    final res = await [
+      Permission.bluetoothConnect,
+      Permission.bluetoothScan,
+      Permission.locationWhenInUse,
+    ].request();
+    if (!mounted) return;
+    final btDenied = (res[Permission.bluetoothConnect]?.isDenied ?? false) ||
+        (res[Permission.bluetoothConnect]?.isPermanentlyDenied ?? false) ||
+        (res[Permission.bluetoothScan]?.isPermanentlyDenied ?? false);
+    if (btDenied) {
+      setState(() => _status =
+          'Izin Bluetooth ditolak. Izinkan di Pengaturan aplikasi lalu buka halaman ini lagi.');
+    }
     await _loadBonded();
+    if (!mounted || btDenied) return;
     _startScan();
   }
 
@@ -57,12 +72,16 @@ class _ConnectPageState extends State<ConnectPage> {
           ..addEntries((list ?? []).map((d) => MapEntry(d.address, d)));
       });
     } catch (e) {
-      if (mounted) setState(() => _status = 'Gagal membaca perangkat terpasang: $e');
+      // Biasanya Bluetooth HP sedang mati atau izin belum diberikan.
+      if (mounted) {
+        setState(() => _status =
+            'Gagal membaca perangkat terpasang (pastikan Bluetooth HP menyala): $e');
+      }
     }
   }
 
   void _startScan() {
-    if (_scanning) return;
+    if (_scanning || !mounted) return;
     try {
       _scanSub?.cancel();
       _scanSub = _bt.scanResults.listen((d) {
@@ -76,9 +95,10 @@ class _ConnectPageState extends State<ConnectPage> {
       _scanTimer?.cancel();
       _scanTimer = Timer(const Duration(seconds: 15), _stopScan);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _scanning = false;
-        _status = 'Gagal memindai Bluetooth: $e';
+        _status = 'Gagal memindai Bluetooth (pastikan Bluetooth menyala): $e';
       });
     }
   }
