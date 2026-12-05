@@ -1,7 +1,7 @@
 name: dikjaya_scanner
-description: DIKJAYA Scanner - diagnostik motor Honda, Yamaha, Kawasaki via ELM327 Bluetooth.
+description: DIKJAYA SCANNER PRO - diagnostik kendaraan OBD-II via ELM327 Bluetooth.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -13,6 +13,11 @@ dependencies:
   permission_handler: ^11.3.1
   package_info_plus: any
   url_launcher: any
+  shared_preferences: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true

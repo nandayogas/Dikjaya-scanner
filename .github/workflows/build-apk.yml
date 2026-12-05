@@ -33,10 +33,12 @@ jobs:
         run: |
           mkdir -p /tmp/bak
           cp -r lib /tmp/bak/lib
+          cp -r test /tmp/bak/test
           cp pubspec.yaml /tmp/bak/pubspec.yaml
           flutter create --platforms=android --project-name dikjaya_scanner .
           rm -rf lib test
           cp -r /tmp/bak/lib lib
+          cp -r /tmp/bak/test test
           cp /tmp/bak/pubspec.yaml pubspec.yaml
 
       - name: Izin Bluetooth, internet, dan nama aplikasi
@@ -53,11 +55,17 @@ jobs:
               <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>'''
           s = re.sub(r'(<manifest[^>]*>)', lambda m: m.group(1) + perms, s, count=1)
-          s = re.sub(r'android:label="[^"]*"', 'android:label="DIKJAYA Scanner"', s, count=1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="DIKJAYA SCANNER PRO"', s, count=1)
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
       - run: flutter pub get
+
+      - name: Analisis statis
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Unit test (fixture hanya untuk test)
+        run: flutter test
 
       - run: flutter build apk --release
 
