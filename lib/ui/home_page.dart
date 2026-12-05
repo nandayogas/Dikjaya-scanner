@@ -31,6 +31,11 @@ class HomePage extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
           ),
           body: ListView(padding: const EdgeInsets.all(16), children: [
+            Center(
+              child: Image.asset('assets/logo.png',
+                  height: 150, fit: BoxFit.contain),
+            ),
+            const SizedBox(height: 12),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 StatusRow(

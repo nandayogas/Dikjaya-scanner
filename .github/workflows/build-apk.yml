@@ -61,6 +61,9 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Pasang logo sebagai ikon aplikasi
+        run: dart run flutter_launcher_icons
+
       - name: Analisis statis
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
